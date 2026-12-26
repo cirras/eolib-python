@@ -1,3 +1,8 @@
+from functools import lru_cache
+
+_FLIP_MSB_TABLE = bytes(value ^ 0x80 if value & 0x7F else value for value in range(256))
+
+
 def interleave(data: bytearray) -> None:
     """
     Interleaves a sequence of bytes. When encrypting EO data, bytes are "woven" into each other.
@@ -13,26 +18,8 @@ def interleave(data: bytearray) -> None:
     Args:
         data (bytearray): The data to interleave.
     """
-    buffer = bytearray(len(data))
-    i = 0
-    ii = 0
-
-    while i < len(data):
-        buffer[i] = data[ii]
-        i += 2
-        ii += 1
-
-    i -= 1
-
-    if len(data) % 2 != 0:
-        i -= 2
-
-    while i >= 0:
-        buffer[i] = data[ii]
-        i -= 2
-        ii += 1
-
-    data[:] = buffer
+    middle = (len(data) + 1) // 2
+    data[::2], data[1::2] = data[:middle], data[middle:][::-1]
 
 
 def deinterleave(data: bytearray) -> None:
@@ -50,26 +37,7 @@ def deinterleave(data: bytearray) -> None:
     Args:
         data (bytearray): The data to deinterleave.
     """
-    buffer = bytearray(len(data))
-    i = 0
-    ii = 0
-
-    while i < len(data):
-        buffer[ii] = data[i]
-        i += 2
-        ii += 1
-
-    i -= 1
-
-    if len(data) % 2 != 0:
-        i -= 2
-
-    while i >= 0:
-        buffer[ii] = data[i]
-        i -= 2
-        ii += 1
-
-    data[:] = buffer
+    data[:] = data[::2] + data[1::2][::-1]
 
 
 def flip_msb(data: bytearray) -> None:
@@ -88,9 +56,7 @@ def flip_msb(data: bytearray) -> None:
     Args:
         data (bytearray): The data to flip most significant bits on.
     """
-    for i in range(len(data)):
-        if data[i] & 0x7F != 0:
-            data[i] = data[i] ^ 0x80
+    data[:] = bytes(data).translate(_FLIP_MSB_TABLE)
 
 
 def swap_multiples(data: bytearray, multiple: int) -> None:
@@ -118,16 +84,21 @@ def swap_multiples(data: bytearray, multiple: int) -> None:
     if multiple == 0:
         return
 
-    sequence_length = 0
+    # 1 for each byte that is a multiple, 0 for the rest.
+    divisible = bytes(data).translate(_divisible_table(multiple))
+    start = divisible.find(b"\1\1")
 
-    for i in range(len(data) + 1):
-        if i != len(data) and data[i] % multiple == 0:
-            sequence_length += 1
-        else:
-            if sequence_length > 1:
-                for ii in range(sequence_length // 2):
-                    b = data[i - sequence_length + ii]
-                    data[i - sequence_length + ii] = data[i - ii - 1]
-                    data[i - ii - 1] = b
+    while start != -1:
+        end = divisible.find(b"\0", start)
+        if end == -1:
+            end = len(data)
+        data[start:end] = data[start:end][::-1]
+        start = divisible.find(b"\1\1", end)
 
-            sequence_length = 0
+
+@lru_cache()
+def _divisible_table(multiple: int) -> bytes:
+    return bytes(value % multiple == 0 for value in range(256))
+
+
+__all__ = ['interleave', 'deinterleave', 'flip_msb', 'swap_multiples']
