@@ -510,7 +510,7 @@ def setup(app) -> dict[str, bool]:
     app.connect("doctree-read", inject_property_signature_types, priority=600)
     app.connect("doctree-read", normalize_property_signature_types)
     app.connect("autodoc-process-docstring", process_docstring)
-    app.connect("autodoc-process-bases", process_bases)
+    app.connect("autodoc-process-bases", process_bases, priority=400)
     app.connect("build-finished", postprocess_generated_docs)
     app.add_css_file("localtoc.css", priority=800)
     app.add_css_file("brand.css", priority=800)
