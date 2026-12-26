@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support for Python 3.15.
+
 ### Changed
 
 - Improve performance of `interleave`, `deinterleave`, `flip_msb`, and `swap_multiples`.
